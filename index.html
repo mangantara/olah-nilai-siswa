@@ -720,12 +720,13 @@ function unduhXlsx(){
 // ===== Login (email pembelian Lynk, dicek per aplikasi) =====
 var AUTH_URL='https://script.google.com/macros/s/AKfycbwsw6JzSE2FRS-_gMyp9Lolt6MfMZGGhnYl3oleZ2LvHCWvOXvjCY1orfURdIcG0pc/exec';
 var APP_ID='olah-nilai-siswa';
+var PRODUK='Aplikasi Olah Nilai Siswa'; // harus sama dengan nama produk di Lynk (kolom Produk di sheet)
 var AKEY='olah-nilai-auth-v1';
 function normEmail(s){return String(s||'').trim().toLowerCase();}
 function cekEmail(email){
   var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
   var to=setTimeout(function(){if(ctl)ctl.abort();},15000);
-  return fetch(AUTH_URL+'?aksi=cek&app='+encodeURIComponent(APP_ID)+'&email='+encodeURIComponent(email),ctl?{signal:ctl.signal}:{}).then(function(r){clearTimeout(to);return r.json();});
+  return fetch(AUTH_URL+'?aksi=cek&app='+encodeURIComponent(APP_ID)+'&produk='+encodeURIComponent(PRODUK)+'&email='+encodeURIComponent(email),ctl?{signal:ctl.signal}:{}).then(function(r){clearTimeout(to);return r.json();});
 }
 function getAuth(){try{var a=JSON.parse(localStorage.getItem(AKEY)||'null');return a&&a.e?a:null;}catch(e){return null;}}
 function setAuth(e){try{localStorage.setItem(AKEY,JSON.stringify({e:e,t:Date.now()}));}catch(x){}}
