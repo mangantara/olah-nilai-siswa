@@ -122,7 +122,7 @@ th.rsg{padding:6px 8px}
 .locked .steps,.locked .sub{display:none}
 .locked h1{text-align:center;margin-top:24px}
 #who{display:block;margin-top:4px}
-.flag{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--erbg);color:var(--er);font-weight:700;font-size:12.5px;align-items:center;justify-content:center;cursor:help}
+.flag{border:0;padding:0;display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--erbg);color:var(--er);font-weight:700;font-size:12.5px;align-items:center;justify-content:center;cursor:help}
 td.fl{text-align:center}
 th.na,td.res{background:var(--okbg)}
 .er{color:var(--er)}
@@ -212,6 +212,7 @@ function skorTambahan(row,comp){
   return {skor:n?sum/n:NaN};
 }
 // Daftar komponen aktif beserta skornya untuk satu murid
+function fmtA(x){return String(roundTo(x,1)).replace('.',',');}
 function hitungMurid(row,kls){
   var cfg=kls.cfg,kktp=parseNum(kls.kktp),c=cfg.comps,parts=[];
   function add(key,label,w,res){
@@ -241,12 +242,17 @@ function hitungMurid(row,kls){
   var naR=isNaN(na)?NaN:roundTo(na,dec);
   // tanda perlu perhatian
   var alasan=[];
-  if(!isNaN(naR)&&!isNaN(kktp)&&naR<kktp)alasan.push('Di bawah KKTP ('+kls.kktp+')');
+  if(!isNaN(naR)&&!isNaN(kktp)&&naR<kktp)alasan.push('Nilai akhir di bawah KKTP ('+kls.kktp+'), jadi murid ini belum tuntas.');
   var slm=parts.filter(function(p){return p.key==='slm';})[0],sas=parts.filter(function(p){return p.key==='sas';})[0];
   var gap=parseNum(cfg.batasSelisih);
   if(slm&&sas&&!isNaN(slm.skor)&&!isNaN(sas.skor)&&!isNaN(gap)&&Math.abs(slm.skor-sas.skor)>gap)
-    alasan.push('Selisih '+slm.label+' dan '+sas.label+' '+roundTo(Math.abs(slm.skor-sas.skor),1)+' poin');
-  if(kosong.length&&!isNaN(na))alasan.push('Data belum lengkap: '+kosong.join(', '));
+    {
+      var nol=slm.res.detail.some(function(d){return d.nilai===0;});
+      var a1=fmtA(slm.skor),a2=fmtA(sas.skor);
+      if(slm.skor<sas.skor)alasan.push('Nilai ulangan bab (rata-rata '+a1+') jauh lebih rendah dari '+sas.label+' ('+a2+'). '+(nol?'Ada nilai bab 0: jika murid belum ikut ulangan, kosongkan selnya, jangan diisi 0.':'Cek apakah ada nilai bab yang salah ketik atau belum diremedial.'));
+      else alasan.push(sas.label+' ('+a2+') jauh lebih rendah dari nilai ulangan bab (rata-rata '+a1+'). Mungkin murid kurang siap saat ujian akhir, atau nilai '+sas.label+' salah ketik.');
+    }
+  if(kosong.length&&!isNaN(na))alasan.push('Data belum lengkap: '+kosong.join(', ')+' belum diisi, jadi tidak ikut dihitung.');
   return {parts:parts,na:na,naR:naR,kosong:kosong,alasan:alasan,lengkap:!kosong.length};
 }
 if(typeof module!=='undefined')module.exports={parseNum:parseNum,roundTo:roundTo,skorSLM:skorSLM,skorHadir:skorHadir,skorSikap:skorSikap,hitungMurid:hitungMurid};
@@ -377,7 +383,7 @@ function naCell(i){
   if(!r||isNaN(r.naR))return '';
   return fmtN(r.naR,+k.dec||0);
 }
-function flagCell(i){var r=RES[i];if(!r||!r.alasan.length)return '';return '<span class="flag" title="'+esc(r.alasan.join('\n'))+'">!</span>';}
+function flagCell(i){var r=RES[i];if(!r||!r.alasan.length)return '';return '<button type="button" class="flag" data-act="pick" data-i="'+i+'" title="'+esc(r.alasan.join('\n'))+'">!</button>';}
 function classStats(){
   var v=RES.map(function(r){return r.naR;}).filter(function(x){return !isNaN(x);});
   if(!v.length)return {n:0};
@@ -421,7 +427,7 @@ function detailHtml(){
   r.parts.forEach(function(p){h+='<tr><td class="tl">'+esc(p.label)+'</td><td class="tl wrapc">'+partData(k,row,p)+'</td><td class="tr">'+(isNaN(p.skor)?'–':fmtN(p.skor))+'</td><td class="tr">'+fmtN(p.persen,1)+'%</td><td class="tr">'+(isNaN(p.sumbangan)?'–':fmtN(p.sumbangan))+'</td></tr>';});
   h+='</tbody><tfoot><tr><td class="tl"><b>Nilai akhir</b></td><td class="tl">'+(isNaN(r.na)?'':'Tepatnya '+fmtN(r.na)+', dibulatkan')+'</td><td></td><td class="tr">100%</td><td class="tr"><b>'+(isNaN(r.naR)?'–':fmtN(r.naR,+k.dec||0))+'</b></td></tr></tfoot></table></div>';
   if(r.kosong.length&&!isNaN(r.na))h+='<p class="msg">Komponen tanpa data ('+esc(r.kosong.join(', '))+') tidak ikut dihitung, bobot lainnya disesuaikan.</p>';
-  if(r.alasan.length)h+='<div class="badge er">Perlu perhatian: '+esc(r.alasan.join(' · '))+'</div>';
+  if(r.alasan.length)h+='<div class="badge er"><b>Coba cek murid ini:</b><ul style="margin:4px 0 0 18px;padding:0">'+r.alasan.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
   var auto=!(row.desk&&String(row.desk).trim());
   h+='<div class="fld" style="margin-top:12px"><label>Deskripsi capaian untuk rapor '+(auto?'(draf otomatis, boleh diubah)':'(sudah diubah guru)')+'</label><textarea id="desk" data-desk="'+i+'" rows="3" style="font-family:inherit;font-size:14px">'+esc(deskripsi(i))+'</textarea></div>';
   if(!auto)h+='<button class="sm" data-act="deskauto" data-i="'+i+'" style="margin-top:6px">Kembalikan ke draf otomatis</button>';
@@ -434,7 +440,7 @@ function watchHtml(){
   if(!list.length)return '';
   list.sort(function(a,b){return RES[a].naR-RES[b].naR;});
   var h='<div class="card"><h2>Perlu perhatian ('+list.length+')</h2><div class="tw" style="width:100%;margin-top:8px"><table class="dt"><thead><tr><th style="text-align:left">Murid</th><th>Nilai akhir</th><th style="text-align:left">Alasan</th></tr></thead><tbody>';
-  list.forEach(function(i){h+='<tr data-act="pick" data-i="'+i+'" class="clk"><td class="tl">'+esc(k.rows[i].n||('Murid '+(i+1)))+'</td><td class="tr">'+fmtN(RES[i].naR,+k.dec||0)+'</td><td class="tl wrapc">'+esc(RES[i].alasan.join(' · '))+'</td></tr>';});
+  list.forEach(function(i){h+='<tr data-act="pick" data-i="'+i+'" class="clk"><td class="tl">'+esc(k.rows[i].n||('Murid '+(i+1)))+'</td><td class="tr">'+fmtN(RES[i].naR,+k.dec||0)+'</td><td class="tl wrapc">'+esc(RES[i].alasan.join(' '))+'</td></tr>';});
   return h+'</tbody></table></div></div>';
 }
 function hasilRows(){
@@ -522,7 +528,7 @@ function renderInner(){
   h+='<span style="flex:1"></span><button class="sm" data-act="copy">Salin hasil</button><button class="sm pri" data-act="xlsx">Unduh Excel</button></div>';
   h+='<p class="msg">Tip: salin beberapa sel dari Excel lalu tempel di sel pertama, baris murid bertambah sendiri. Klik nilai akhir untuk melihat rinciannya.</p><div id="cmsg" class="badge"></div>';
   h+='<div class="tipbox" id="stats">'+statsHtml()+'</div>';
-  h+='<p class="msg">Tanda <span class="flag">!</span> = perlu perhatian. Arahkan kursor ke tanda itu untuk melihat alasannya.</p>';
+  h+='<p class="msg">Tanda <span class="flag">!</span> artinya <b>coba cek murid ini dulu</b>. Klik tanda itu untuk melihat alasannya. Tanda ini hanya pengingat dan tidak mengubah nilai.</p>';
   h+='</div><div id="detail">'+detailHtml()+'</div><div id="watch">'+watchHtml()+'</div></div>';
   // panel samping
   h+='<div class="side">'+sidePanel(k)+'</div></div>';
