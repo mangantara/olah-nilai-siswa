@@ -454,7 +454,19 @@ function wPersen(k){
 }
 function pct(w,tot){w=parseNum(w)||0;return tot?fmtN(w/tot*100,1)+'%':'0%';}
 
+// Ingat panel yang terbuka, posisi gulir, dan kolom yang sedang aktif supaya tidak hilang saat tampilan diperbarui
+function secOpen(id,def){var o=S.open||{};var on=(id in o)?o[id]:!!def;return ' data-sec="'+id+'"'+(on?' open':'');}
+document.addEventListener('toggle',function(e){var d=e.target;if(!d.getAttribute||!d.getAttribute('data-sec'))return;S.open=S.open||{};S.open[d.getAttribute('data-sec')]=d.open;save();},true);
+var FOCUS_ATTRS=['data-k','data-comp','data-ext','data-bab','data-cfg','data-hit','data-dim','data-slab','data-smap','data-extc','data-set','id'];
+function focusKey(){var a=document.activeElement;if(!a||a===document.body)return null;for(var i=0;i<FOCUS_ATTRS.length;i++){var v=a.getAttribute(FOCUS_ATTRS[i]);if(v!=null&&v!=='')return [FOCUS_ATTRS[i],v];}return null;}
 function render(){
+  var side=document.querySelector('.side'),sideTop=side?side.scrollTop:0,winY=window.scrollY,fk=focusKey();
+  renderInner();
+  var side2=document.querySelector('.side');if(side2)side2.scrollTop=sideTop;
+  window.scrollTo(0,winY);
+  if(fk){var el=null;try{el=document.querySelector('['+fk[0]+'="'+String(fk[1]).replace(/["\\]/g,'\\$&')+'"]');}catch(x){}if(el&&el.focus)el.focus({preventScroll:true});}
+}
+function renderInner(){
   var k=kls();COLS=columns(k);computeAll();
   var h='';
   // tab kelas
@@ -525,7 +537,7 @@ function sidePanel(k){
   });
   h+='</div><p class="msg">SLM = Sumatif Lingkup Materi, STS = Sumatif Tengah Semester, SAS = Sumatif Akhir Semester (ganti jadi SAT untuk semester genap).</p></div>';
 
-  h+='<div class="card"><details open><summary>'+esc(c.slm.label)+': lingkup materi</summary>';
+  h+='<div class="card"><details'+secOpen('bab',true)+'><summary>'+esc(c.slm.label)+': lingkup materi</summary>';
   h+='<div class="babh h"><span>Nama bab</span><span>Bobot</span><span></span></div>';
   k.cfg.bab.forEach(function(b,bi){
     h+='<div class="babr"><input type="text" data-bab="'+bi+'.name" value="'+esc(b.name)+'"><input type="text" data-bab="'+bi+'.w" inputmode="decimal" value="'+esc(b.w)+'" class="c"><button class="hx" data-act="delbab" data-i="'+bi+'" title="Hapus bab">×</button></div>';
@@ -535,12 +547,12 @@ function sidePanel(k){
   h+='<label class="chk"><input type="checkbox" data-cfg="remCap" '+(k.cfg.remCap?'checked':'')+'> Nilai remedial paling tinggi sebesar KKTP</label>';
   h+='<p class="msg">Bobot bab sama = rata-rata biasa. Nilai remedial dipakai jika lebih tinggi dari nilai asli.</p></details>';
 
-  h+='<details><summary>Kehadiran</summary><div class="fld"><label>Jumlah hari efektif semester ini</label><input type="text" data-cfg="hariEfektif" inputmode="numeric" value="'+esc(k.cfg.hariEfektif)+'"></div>';
+  h+='<details'+secOpen('hadir')+'><summary>Kehadiran</summary><div class="fld"><label>Jumlah hari efektif semester ini</label><input type="text" data-cfg="hariEfektif" inputmode="numeric" value="'+esc(k.cfg.hariEfektif)+'"></div>';
   h+='<p class="msg">Yang mengurangi nilai kehadiran:</p><div class="row">';
   [['s','Sakit'],['i','Izin'],['a','Alpa']].forEach(function(p){h+='<label class="chk" style="margin:4px 8px 0 0"><input type="checkbox" data-hit="'+p[0]+'" '+(k.cfg.hitung[p[0]]?'checked':'')+'> '+p[1]+'</label>';});
   h+='</div><p class="msg">Nilai kehadiran = (hari efektif − ketidakhadiran yang dicentang) ÷ hari efektif × 100.</p></details>';
 
-  h+='<details><summary>'+esc(c.sikap.label)+'</summary><p class="msg" style="margin-top:0">Pilih dimensi Profil Lulusan yang dinilai, atau tambah aspek sendiri.</p>';
+  h+='<details'+secOpen('sikap')+'><summary>'+esc(c.sikap.label)+'</summary><p class="msg" style="margin-top:0">Pilih dimensi Profil Lulusan yang dinilai, atau tambah aspek sendiri.</p>';
   DIMS.concat(k.cfg.extraDims).forEach(function(d){
     var own=k.cfg.extraDims.indexOf(d)>=0;
     h+='<div class="row" style="justify-content:space-between"><label class="chk" style="margin:4px 0 0"><input type="checkbox" data-dim="'+esc(d)+'" '+(k.cfg.dims.indexOf(d)>=0?'checked':'')+'> '+esc(d)+'</label>'+(own?'<button class="hx" data-act="deldim" data-d="'+esc(d)+'" title="Hapus aspek">×</button>':'')+'</div>';
@@ -550,7 +562,7 @@ function sidePanel(k){
   [4,3,2,1].forEach(function(s){h+='<b>'+s+'</b><input type="text" data-slab="'+s+'" value="'+esc(k.cfg.sikapLabel[s])+'"><input type="text" class="c" data-smap="'+s+'" inputmode="decimal" value="'+esc(k.cfg.sikapMap[s])+'">';});
   h+='</div></details>';
 
-  h+='<details><summary>Komponen tambahan</summary><p class="msg" style="margin-top:0">Misalnya tugas, praktik, atau proyek. Skornya rata-rata semua kolomnya.</p>';
+  h+='<details'+secOpen('extra')+'><summary>Komponen tambahan</summary><p class="msg" style="margin-top:0">Misalnya tugas, praktik, atau proyek. Skornya rata-rata semua kolomnya.</p>';
   k.cfg.extra.forEach(function(e,ei){
     h+='<div class="tierc"><div class="tierh"><span class="tiern">'+esc(e.name)+'</span><button class="hx" data-act="delext" data-i="'+ei+'" title="Hapus komponen">×</button></div>';
     e.cols.forEach(function(x,xi){h+='<div class="babr"><input type="text" data-extc="'+ei+'.'+xi+'" value="'+esc(x.name)+'"><span></span><button class="hx" data-act="delextc" data-i="'+ei+'" data-j="'+xi+'">×</button></div>';});
@@ -558,7 +570,7 @@ function sidePanel(k){
   });
   h+='<button class="sm" data-act="addext">+ Komponen tambahan</button></details>';
 
-  h+='<details><summary>Tanda perlu perhatian</summary><div class="fld"><label>Tandai jika selisih '+esc(c.slm.label)+' dan '+esc(c.sas.label)+' lebih dari (poin)</label><input type="text" data-cfg="batasSelisih" inputmode="decimal" value="'+esc(k.cfg.batasSelisih)+'"></div>';
+  h+='<details'+secOpen('flag')+'><summary>Tanda perlu perhatian</summary><div class="fld"><label>Tandai jika selisih '+esc(c.slm.label)+' dan '+esc(c.sas.label)+' lebih dari (poin)</label><input type="text" data-cfg="batasSelisih" inputmode="decimal" value="'+esc(k.cfg.batasSelisih)+'"></div>';
   h+='<p class="msg">Murid juga ditandai jika nilai akhirnya di bawah KKTP atau datanya belum lengkap.</p></details></div>';
 
   h+='<div class="card"><h2>Cadangan data</h2><p class="msg" style="margin-top:2px">Data hanya ada di browser ini. Simpan cadangan secara berkala, atau untuk pindah ke perangkat lain.</p>';
@@ -594,7 +606,7 @@ document.addEventListener('change',function(e){
   else if((a=t.getAttribute('data-smap'))){cfg.sikapMap[a]=t.value;}
   else if((a=t.getAttribute('data-extc'))){var z=a.split('.');cfg.extra[+z[0]].cols[+z[1]].name=t.value;}
   else return;
-  save();render();
+  save();setTimeout(render,0);
 });
 document.addEventListener('keydown',function(e){
   var t=e.target;if(!t.hasAttribute||!t.hasAttribute('data-r'))return;
