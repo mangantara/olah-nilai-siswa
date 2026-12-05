@@ -67,6 +67,8 @@ td.del button:hover{background:var(--erbg);color:var(--er)}
 .badge:empty{display:none}
 .badge.ok{background:var(--okbg);color:var(--ok)}
 .badge.er{background:var(--erbg);color:var(--er)}
+.badge.warn{background:#fff4e0;color:#8a5300}
+@media(prefers-color-scheme:dark){.badge.warn{background:#3d2c0c;color:#f5c97a}}
 .tab{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
 .tab button{border-radius:999px;padding:7px 18px;white-space:nowrap}
 .tab button.on{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600}
@@ -336,10 +338,14 @@ function defCfg(){
 }
 function emptyRow(){return {n:'',slm:{},rem:{},sts:'',sas:'',hadir:{},sikap:{},ext:{}};}
 function newKelas(name,mapel,n){var r=[];for(var i=0;i<(n||5);i++)r.push(emptyRow());return {id:uid(),name:name,mapel:mapel||'',kktp:'75',dec:'0',cfg:defCfg(),rows:r};}
-function initState(){var k=newKelas('Kelas 1','Matematika',5);return {v:1,kelas:[k],active:k.id,showRem:false,arm:''};}
+var DEF_MAPEL=['Matematika','Pancasila','B. Indonesia','PJOK','Seni Budaya','IPAS','B. Bali','B. Inggris','Agama'];
+function initState(){var ks=DEF_MAPEL.map(function(m){return newKelas('',m,5);});return {v:2,kelas:ks,active:ks[0].id,showRem:false,arm:''};}
+function rowsEmpty(k){return k.rows.every(function(r){return !String(r.n||'').trim()&&!r.sts&&!r.sas&&!Object.keys(r.slm||{}).some(function(b){return String(r.slm[b]).trim();});});}
+function tabLabel(x){var m=String(x.mapel||'').trim(),n=String(x.name||'').trim();return m?(m+(n?' · '+n:'')):(n||'Tanpa nama');}
 var S=null;
 try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw);}catch(e){S=null;}
 if(!S||!S.kelas||!S.kelas.length)S=initState();
+if(!(S.v>=2)){if(S.kelas.length===1&&S.kelas[0].name==='Kelas 1'&&S.kelas[0].mapel==='Matematika'&&rowsEmpty(S.kelas[0]))S=initState();S.v=2;}
 S.arm='';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function kls(){var k=S.kelas.filter(function(x){return x.id===S.active;})[0];if(!k){k=S.kelas[0];S.active=k.id;}return k;}
@@ -446,6 +452,20 @@ function hasilRows(){
   return rows;
 }
 
+function wWarn(k,tot){
+  if(!(tot>0))return '<div class="badge er">Belum ada bobot yang aktif. Nilai akhir tidak bisa dihitung. Nyalakan minimal satu komponen dan isi bobotnya.</div>';
+  if(Math.abs(tot-100)<1e-9)return '<div class="badge ok">Total bobot aktif 100. Persen sama dengan angka bobot.</div>';
+  return '<div class="badge warn"><b>Total bobot aktif '+fmtN(tot)+', bukan 100.</b> Aplikasi sudah menghitung ulang persennya (lihat kolom kanan), jadi nilai akhir tetap benar. Kalau ingin angka bobot sama dengan persen, klik tombol di bawah.<div style="margin-top:8px"><button class="sm" data-act="w100">Jadikan total 100</button></div></div>';
+}
+function jadikan100(k){
+  var c=k.cfg.comps,items=[];
+  ['slm','sts','sas','sikap','hadir'].forEach(function(key){if(c[key].on)items.push(c[key]);});
+  k.cfg.extra.forEach(function(e){if(e.on)items.push(e);});
+  var tot=items.reduce(function(a,x){return a+(parseNum(x.w)||0);},0);if(!(tot>0))return;
+  var raw=items.map(function(x){return (parseNum(x.w)||0)/tot*100;}),fl=raw.map(Math.floor),sisa=100-fl.reduce(function(a,b){return a+b;},0);
+  raw.map(function(v,i){return {i:i,f:v-fl[i]};}).sort(function(a,b){return b.f-a.f;}).slice(0,sisa).forEach(function(o){fl[o.i]++;});
+  items.forEach(function(x,i){x.w=String(fl[i]);});
+}
 function wPersen(k){
   var c=k.cfg.comps,tot=0,list=[];
   ['slm','sts','sas','sikap','hadir'].forEach(function(key){if(c[key].on){var w=parseNum(c[key].w)||0;tot+=w;list.push(w);}});
@@ -471,11 +491,11 @@ function renderInner(){
   var h='';
   // tab kelas
   h+='<div class="tab">';
-  S.kelas.forEach(function(x){h+='<button data-act="tab" data-id="'+x.id+'" class="'+(x.id===k.id?'on':'')+'">'+esc(x.name)+(x.mapel?' · '+esc(x.mapel):'')+'</button>';});
-  h+='<button class="add" data-act="addk">+ Kelas</button></div>';
+  S.kelas.forEach(function(x){h+='<button data-act="tab" data-id="'+x.id+'" class="'+(x.id===k.id?'on':'')+'">'+esc(tabLabel(x))+'</button>';});
+  h+='<button class="add" data-act="addk">+ Mapel</button></div>';
   h+='<div class="main"><div>';
   // tabel
-  h+='<div class="card"><div class="bar"><h2 style="margin:0">'+esc(k.name)+(k.mapel?' · '+esc(k.mapel):'')+'</h2>';
+  h+='<div class="card"><div class="bar"><h2 style="margin:0">'+esc(tabLabel(k))+'</h2>';
   h+='<label class="chk" style="margin:0"><input type="checkbox" data-set="showRem" '+(S.showRem?'checked':'')+'> Tampilkan kolom remedial</label></div>';
   h+='<div class="tw"><table><thead><tr><th class="rk" rowspan="2">No</th>';
   // baris grup
@@ -511,16 +531,16 @@ function renderInner(){
 
 function sidePanel(k){
   var c=k.cfg.comps,tot=wPersen(k),h='';
-  h+='<div class="card"><h2>Kelas</h2><div class="g2" style="margin-top:8px">';
-  h+='<div class="fld"><label>Nama kelas</label><input type="text" data-k="name" value="'+esc(k.name)+'"></div>';
+  h+='<div class="card"><h2>Mata pelajaran</h2><div class="g2" style="margin-top:8px">';
   h+='<div class="fld"><label>Mata pelajaran</label><input type="text" data-k="mapel" value="'+esc(k.mapel)+'"></div>';
+  h+='<div class="fld"><label>Kelas (opsional)</label><input type="text" data-k="name" value="'+esc(k.name)+'" placeholder="mis. 7A"></div>';
   h+='<div class="fld"><label>KKTP</label><input type="text" data-k="kktp" inputmode="decimal" value="'+esc(k.kktp)+'"></div>';
   h+='<div class="fld"><label>Desimal nilai akhir</label><select data-k="dec">'+['0','1','2'].map(function(d){return '<option'+(k.dec===d?' selected':'')+'>'+d+'</option>';}).join('')+'</select></div>';
-  h+='</div><div class="row" style="margin-top:10px"><button class="sm" data-act="dupk">Salin kelas</button>';
-  h+='<button class="sm danger" data-act="delk">'+(S.arm==='delk'?'Klik lagi untuk hapus':'Hapus kelas')+'</button></div>';
-  h+='<p class="msg">Salin kelas membawa pengaturan dan nama murid, tanpa nilai.</p></div>';
+  h+='</div><div class="row" style="margin-top:10px"><button class="sm" data-act="dupk">Salin mapel</button>';
+  h+='<button class="sm danger" data-act="delk">'+(S.arm==='delk'?'Klik lagi untuk hapus':'Hapus mapel')+'</button></div>';
+  h+='<p class="msg">Salin mapel membawa pengaturan dan nama murid, tanpa nilai. Cocok untuk kelas paralel.</p></div>';
 
-  h+='<div class="card"><h2>Bobot komponen</h2><p class="msg" style="margin-top:2px">Isi angka berapa saja. Persennya dihitung otomatis dari total bobot ('+fmtN(tot)+').</p>';
+  h+='<div class="card"><h2>Bobot komponen</h2><p class="msg" style="margin-top:2px">Isi angka berapa saja. Persennya dihitung otomatis dari total bobot komponen yang aktif.</p>';
   h+='<div class="wtab">';
   ['slm','sts','sas','sikap','hadir'].forEach(function(key){
     var x=c[key];
@@ -535,7 +555,7 @@ function sidePanel(k){
     h+='<input type="text" class="wn" data-ext="'+ei+'.w" inputmode="decimal" value="'+esc(e.w)+'"'+(e.on?'':' disabled')+'>';
     h+='<span class="wp">'+(e.on?pct(e.w,tot):'mati')+'</span></div>';
   });
-  h+='</div><p class="msg">SLM = Sumatif Lingkup Materi, STS = Sumatif Tengah Semester, SAS = Sumatif Akhir Semester (ganti jadi SAT untuk semester genap).</p></div>';
+  h+='</div>'+wWarn(k,tot)+'<p class="msg">SLM = Sumatif Lingkup Materi, STS = Sumatif Tengah Semester, SAS = Sumatif Akhir Semester (ganti jadi SAT untuk semester genap).</p></div>';
 
   h+='<div class="card"><details'+secOpen('bab',true)+'><summary>'+esc(c.slm.label)+': lingkup materi</summary>';
   h+='<div class="babh h"><span>Nama bab</span><span>Bobot</span><span></span></div>';
@@ -632,9 +652,9 @@ document.addEventListener('click',function(e){
   var a=el.getAttribute('data-act'),k=kls(),cfg=k.cfg,i=+el.getAttribute('data-i');
   if(a!=='delk')S.arm='';
   if(a==='tab'){S.active=el.getAttribute('data-id');S.pick=null;}
-  else if(a==='addk'){var nk=newKelas('Kelas '+(S.kelas.length+1),k.mapel,5);nk.cfg=JSON.parse(JSON.stringify(cfg));nk.kktp=k.kktp;S.kelas.push(nk);S.active=nk.id;}
-  else if(a==='dupk'){var d=JSON.parse(JSON.stringify(k));d.id=uid();d.name=k.name+' (salinan)';d.rows=k.rows.map(function(r){var x=emptyRow();x.n=r.n;return x;});S.kelas.push(d);S.active=d.id;}
-  else if(a==='delk'){if(S.arm!=='delk'){S.arm='delk';render();return;}S.arm='';if(S.kelas.length===1){S.kelas=[newKelas('Kelas 1','',5)];}else S.kelas=S.kelas.filter(function(x){return x.id!==k.id;});S.active=S.kelas[0].id;}
+  else if(a==='addk'){var nk=newKelas(k.name,'Mapel baru',0);nk.cfg=JSON.parse(JSON.stringify(cfg));nk.kktp=k.kktp;nk.rows=k.rows.map(function(r){var x=emptyRow();x.n=r.n;return x;});S.kelas.push(nk);S.active=nk.id;}
+  else if(a==='dupk'){var d=JSON.parse(JSON.stringify(k));d.id=uid();d.mapel=(k.mapel||'Mapel')+' (salinan)';d.rows=k.rows.map(function(r){var x=emptyRow();x.n=r.n;return x;});S.kelas.push(d);S.active=d.id;}
+  else if(a==='delk'){if(S.arm!=='delk'){S.arm='delk';render();return;}S.arm='';if(S.kelas.length===1){S.kelas=[newKelas('','Mapel baru',5)];}else S.kelas=S.kelas.filter(function(x){return x.id!==k.id;});S.active=S.kelas[0].id;}
   else if(a==='addrow'){k.rows.push(emptyRow());}
   else if(a==='add5'){for(var n=0;n<5;n++)k.rows.push(emptyRow());}
   else if(a==='delrow'){k.rows.splice(i,1);if(!k.rows.length)k.rows.push(emptyRow());S.pick=null;}
@@ -647,6 +667,7 @@ document.addEventListener('click',function(e){
   else if(a==='addextc'){var ex=cfg.extra[i];ex.cols.push({id:uid(),name:ex.name+' '+(ex.cols.length+1)});}
   else if(a==='delextc'){var ey=cfg.extra[i];if(ey.cols.length>1)ey.cols.splice(+el.getAttribute('data-j'),1);}
   else if(a==='backup'){backup();return;}
+  else if(a==='w100'){jadikan100(k);}
   else if(a==='pick'){S.pick=i;save();render();var d=document.getElementById('detail');if(d&&d.scrollIntoView)d.scrollIntoView({behavior:'smooth',block:'nearest'});return;}
   else if(a==='unpick'){S.pick=null;}
   else if(a==='deskauto'){k.rows[i].desk='';}
@@ -684,8 +705,8 @@ function unduhXlsx(){
   var rows=hasilRows(),k=kls();
   if(rows.length<2){cmsg('Belum ada data murid untuk diunduh.','er');return;}
   var w=rows[0].map(function(h,i){return i===0?5:i===1?24:i===rows[0].length-1?70:i===rows[0].length-2?30:14;});
-  var blob=buatXlsx(k.name,rows,w);
-  var nm=('nilai-'+k.name+(k.mapel?'-'+k.mapel:'')).replace(/[^\w\-]+/g,'-').toLowerCase()+'.xlsx';
+  var blob=buatXlsx(tabLabel(k),rows,w);
+  var nm=('nilai-'+tabLabel(k)).replace(/[^\w\-]+/g,'-').toLowerCase()+'.xlsx';
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
   cmsg('File '+nm+' diunduh.');
